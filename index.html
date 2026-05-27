@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Mobile Sheet">
+    <title>Mobile Tracker</title>
+    <!-- Tailwind CSS for modern mobile UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for iOS-like icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Optimizations for iOS Safari momentum scrolling and tap behaviors */
+        body {
+            -webkit-tap-highlight-color: transparent;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+        .ios-scroll {
+            -webkit-overflow-scrolling: touch;
+        }
+        /* Hide default search/cancel icons on iOS inputs */
+        input[type="search"]::-webkit-search-decoration,
+        input[type="search"]::-webkit-search-cancel-button,
+        input[type="search"]::-webkit-search-results-button,
+        input[type="search"]::-webkit-search-results-decoration {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col selection:bg-blue-200">
+
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-10 px-4 py-3 safe-top">
+        <div class="max-w-4xl mx-auto flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <div class="bg-emerald-500 text-white p-2 rounded-lg flex items-center justify-center w-9 h-9">
+                    <i class="fa-solid fa-file-excel text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-md font-semibold tracking-tight">Mobile Tracker</h1>
+                    <p class="text-xs text-slate-400">Autosaved to iPhone</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center space-x-2">
+                <button onclick="exportCSV()" class="p-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-full transition-colors" title="Export CSV">
+                    <i class="fa-solid fa-download text-sm"></i>
+                </button>
+                <label class="p-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-full transition-colors cursor-pointer" title="Import CSV">
+                    <i class="fa-solid fa-upload text-sm"></i>
+                    <input type="file" id="csv-import" accept=".csv" class="hidden" onchange="importCSV(event)">
+                </label>
+                <button onclick="clearAllData()" class="p-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-full transition-colors" title="Clear Data">
+                    <i class="fa-solid fa-trash-can text-sm"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-4 space-y-4">
+        
+        <!-- Summary Dashboard (Autodetects numeric columns) -->
+        <div id="summary-container" class="grid grid-cols-2 gap-3">
+            <!-- Dynamically populated totals will appear here -->
+        </div>
+
+        <!-- Toolbar for Columns -->
+        <div class="flex items-center justify-between bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Columns & Settings</span>
+            <div class="flex space-x-2">
+                <button onclick="addColumn()" class="text-xs font-medium text-blue-600 bg-blue-50 px-3 py-1.5 rounded-lg active:bg-blue-100 transition-colors">
+                    <i class="fa-solid fa-plus mr-1"></i> Add Column
+                </button>
+            </div>
+        </div>
+
+        <!-- Spreadsheet Container -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+            <div class="overflow-x-auto ios-scroll">
+                <table class="w-full text-left border-collapse min-w-[600px]">
+                    <thead>
+                        <tr id="table-headers" class="bg-slate-50 border-b border-slate-200">
+                            <!-- Populated by JS -->
+                        </tr>
+                    </thead>
+                    <tbody id="table-body" class="divide-y divide-slate-100">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+            
+            <!-- Bottom Controls -->
+            <div class="p-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+                <button onclick="addRow()" class="w-full py-2.5 bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white font-medium rounded-lg text-sm flex items-center justify-center shadow-sm transition-colors">
+                    <i class="fa-solid fa-plus mr-2"></i> Add Row
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Column Settings Modal (Hidden by default) -->
+    <div id="column-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-2xl p-5 w-full max-w-sm shadow-xl space-y-4">
+            <h3 class="font-semibold text-lg text-slate-800">Column Actions</h3>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-medium text-slate-500 mb-1">Rename Column</label>
+                    <input type="text" id="rename-column-input" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div class="pt-2">
+                    <button onclick="deleteSelectedColumn()" class="w-full py-2.5 bg-rose-50 hover:bg-rose-100 active:bg-rose-200 text-rose-600 text-sm font-medium rounded-lg transition-colors">
+                        Delete Column
+                    </button>
+                </div>
+            </div>
+            <div class="flex space-x-2 pt-2 border-t border-slate-100">
+                <button onclick="closeModal()" class="w-1/2 py-2 bg-slate-100 text-slate-600 text-sm font-medium rounded-lg">Cancel</button>
+                <button onclick="saveColumnName()" class="w-1/2 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application JavaScript Logic -->
+    <script>
+        // Initial Default State
+        const defaultState = {
+            columns: ["Date", "Description", "Category", "Amount"],
+            rows: [
+                { id: "row-1", data: ["2026-05-28", "Groceries", "Food", "45.50"] },
+                { id: "row-2", data: ["2026-05-28", "Gas Station", "Transport", "30.00"] }
+            ]
+        };
+
+        let state = JSON.parse(localStorage.getItem('mobile_tracker_state')) || defaultState;
+        let selectedColumnIndex = null;
+
+        // Automatically choose physical keyboard layout for iOS based on column name
+        function getInputType(colName) {
+            const name = colName.toLowerCase();
+            if (name.includes('date')) return 'date';
+            if (name.includes('amount') || name.includes('price') || name.includes('cost') || name.includes('qty') || name.includes('quantity') || name.includes('total')) {
+                return 'number';
+            }
+            return 'text';
+        }
+
+        // Render the UI
+        function render() {
+            renderHeaders();
+            renderRows();
+            calculateTotals();
+            localStorage.setItem('mobile_tracker_state', JSON.stringify(state));
+        }
+
+        function renderHeaders() {
+            const headerRow = document.getElementById('table-headers');
+            headerRow.innerHTML = '';
+            
+            state.columns.forEach((col, index) => {
+                const th = document.createElement('th');
+                th.className = "px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider relative group";
+                th.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="truncate mr-1 cursor-pointer" onclick="openColumnModal(${index})">${col}</span>
+                        <button onclick="openColumnModal(${index})" class="text-slate-400 hover:text-slate-600 active:text-blue-500">
+                            <i class="fa-solid fa-ellipsis-vertical"></i>
+                        </button>
+                    </div>
+                `;
+                headerRow.appendChild(th);
+            });
+
+            // Action column header
+            const actionTh = document.createElement('th');
+            actionTh.className = "w-12 px-4 py-3";
+            headerRow.appendChild(actionTh);
+        }
+
+        function renderRows() {
+            const tbody = document.getElementById('table-body');
+            tbody.innerHTML = '';
+
+            state.rows.forEach((row, rowIndex) => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50/50 transition-colors";
+                
+                state.columns.forEach((col, colIndex) => {
+                    const td = document.createElement('td');
+                    td.className = "px-2 py-1.5 border-r border-slate-100 last:border-r-0";
+                    
+                    const value = row.data[colIndex] || '';
+                    const inputType = getInputType(col);
+                    
+                    // Input wrapper for better styling
+                    td.innerHTML = `
+                        <input 
+                            type="${inputType}" 
+                            step="any"
+                            value="${value}" 
+                            oninput="updateCell('${row.id}', ${colIndex}, this.value)"
+                            class="w-full bg-transparent px-2 py-1.5 rounded-md border-0 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm font-medium text-slate-700"
+                        />
+                    `;
+                    tr.appendChild(td);
+                });
+
+                // Row action button (Delete Row)
+                const actionTd = document.createElement('td');
+                actionTd.className = "px-2 py-1.5 text-center";
+                actionTd.innerHTML = `
+                    <button onclick="deleteRow('${row.id}')" class="text-slate-300 hover:text-rose-500 active:text-rose-600 p-1.5 rounded-lg transition-colors">
+                        <i class="fa-solid fa-circle-minus text-base"></i>
+                    </button>
+                `;
+                tr.appendChild(actionTd);
+                tbody.appendChild(tr);
+            });
+        }
+
+        function addRow() {
+            const newRow = {
+                id: 'row-' + Date.now(),
+                data: Array(state.columns.length).fill('')
+            };
+            state.rows.push(newRow);
+            render();
+            // Scroll to bottom
+            window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+        }
+
+        function deleteRow(rowId) {
+            state.rows = state.rows.filter(row => row.id !== rowId);
+            render();
+        }
+
+        function updateCell(rowId, colIndex, val) {
+            const row = state.rows.find(r => r.id === rowId);
+            if (row) {
+                row.data[colIndex] = val;
+                // Save without full rerender to preserve input focus
+                localStorage.setItem('mobile_tracker_state', JSON.stringify(state));
+                calculateTotals();
+            }
+        }
+
+        function addColumn() {
+            const colName = prompt("Enter new column name:");
+            if (colName && colName.trim() !== '') {
+                state.columns.push(colName.trim());
+                state.rows.forEach(row => row.data.push(''));
+                render();
+            }
+        }
+
+        // Column Settings Modals
+        function openColumnModal(index) {
+            selectedColumnIndex = index;
+            document.getElementById('rename-column-input').value = state.columns[index];
+            document.getElementById('column-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('column-modal').classList.add('hidden');
+            selectedColumnIndex = null;
+        }
+
+        function saveColumnName() {
+            const newName = document.getElementById('rename-column-input').value.trim();
+            if (newName && selectedColumnIndex !== null) {
+                state.columns[selectedColumnIndex] = newName;
+                render();
+            }
+            closeModal();
+        }
+
+        function deleteSelectedColumn() {
+            if (selectedColumnIndex !== null && confirm(`Delete column "${state.columns[selectedColumnIndex]}" and all its data?`)) {
+                state.columns.splice(selectedColumnIndex, 1);
+                state.rows.forEach(row => {
+                    row.data.splice(selectedColumnIndex, 1);
+                });
+                render();
+                closeModal();
+            }
+        }
+
+        // Auto sum functional cards
+        function calculateTotals() {
+            const summaryContainer = document.getElementById('summary-container');
+            summaryContainer.innerHTML = '';
+            
+            let hasNumericColumn = false;
+
+            state.columns.forEach((col, colIndex) => {
+                const type = getInputType(col);
+                if (type === 'number') {
+                    hasNumericColumn = true;
+                    let sum = 0;
+                    state.rows.forEach(row => {
+                        const val = parseFloat(row.data[colIndex]);
+                        if (!isNaN(val)) {
+                            sum += val;
+                        }
+                    });
+
+                    const card = document.createElement('div');
+                    card.className = "bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between";
+                    card.innerHTML = `
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">${col} Total</span>
+                        <span class="text-lg font-bold text-slate-800 tracking-tight mt-1">${sum.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}</span>
+                    `;
+                    summaryContainer.appendChild(card);
+                }
+            });
+
+            if (!hasNumericColumn) {
+                summaryContainer.innerHTML = `
+                    <div class="col-span-2 bg-white px-4 py-3 rounded-xl border border-slate-200 text-center text-xs text-slate-400 italic">
+                        No numeric columns (like "Amount" or "Qty") detected.
+                    </div>
+                `;
+            }
+        }
+
+        // Export data to CSV
+        function exportCSV() {
+            let csvContent = "data:text/csv;charset=utf-8,";
+            
+            // Header
+            csvContent += state.columns.map(c => `"${c.replace(/"/g, '""')}"`).join(",") + "\r\n";
+            
+            // Rows
+            state.rows.forEach(row => {
+                const rowStr = row.data.map(val => `"${(val || '').toString().replace(/"/g, '""')}"`).join(",");
+                csvContent += rowStr + "\r\n";
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `tracker_export_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // Import data from CSV
+        function importCSV(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const text = e.target.result;
+                const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
+                if (lines.length === 0) return;
+
+                // Simple CSV parser
+                const parseCSVLine = (line) => {
+                    let values = [];
+                    let insideQuote = false;
+                    let currentVal = '';
+                    for (let i = 0; i < line.length; i++) {
+                        let char = line[i];
+                        if (char === '"') {
+                            insideQuote = !insideQuote;
+                        } else if (char === ',' && !insideQuote) {
+                            values.push(currentVal.trim().replace(/^"|"$/g, ''));
+                            currentVal = '';
+                        } else {
+                            currentVal += char;
+                        }
+                    }
+                    values.push(currentVal.trim().replace(/^"|"$/g, ''));
+                    return values;
+                };
+
+                const headers = parseCSVLine(lines[0]);
+                const newRows = [];
+
+                for (let i = 1; i < lines.length; i++) {
+                    const data = parseCSVLine(lines[i]);
+                    // Pad or truncate row data to match headers length
+                    const paddedData = Array(headers.length).fill('');
+                    data.forEach((val, idx) => {
+                        if (idx < headers.length) paddedData[idx] = val;
+                    });
+                    newRows.push({
+                        id: 'row-' + i + '-' + Date.now(),
+                        data: paddedData
+                    });
+                }
+
+                if (confirm(`This will import ${newRows.length} rows and replace your current columns. Continue?`)) {
+                    state = {
+                        columns: headers,
+                        rows: newRows
+                    };
+                    render();
+                }
+                event.target.value = ''; // Reset input selection
+            };
+            reader.readAsText(file);
+        }
+
+        // Reset/Clear application
+        function clearAllData() {
+            if (confirm("Are you sure you want to clear all rows?")) {
+                state.rows = [];
+                render();
+            }
+        }
+
+        // Launch application
+        render();
+    </script>
+</body>
+</html>
